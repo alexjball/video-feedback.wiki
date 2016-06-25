@@ -33,7 +33,18 @@ The above model 2-dimensional in the sense that the portal must lie in a plane a
 
 ## Backing Textures
 
-The portal is backed by textures to store its view of the world at a point in time. Since the portal can be an arbitrary region in the plane, the most efficient storage and rendering of the portal may not be a single `(u, v) => (x, y)` mapping. Instead, the backing textures are broken into regions, each associated with an affine `(u, v) => (x, y)` map.
+The portal is backed by textures to store its view of the world at a point in time. Since the portal can be an arbitrary region in the plane, the most efficient storage and rendering of the portal may not be a single `(u, v) => (x, y)` mapping. Instead, the backing textures are broken into regions, each associated with an affine `(u, v) => (x, y)` map. These regions are easiest to specify as rectangles, so the texture is broken into a set of non-overlapping rectangles, each associated with an affine transform:
+
+```javascript
+// For each texture...
+[{
+    u: 0,          // lower left u 
+    v: 0,          // lower left u
+    du: 0.5,       // width
+    dv: 0.4,       // height
+    worldMatrix: A // 3x3 affine matrix
+}, ...]
+```
 
 ## Render Delegate
 
@@ -54,6 +65,18 @@ There inevitably must be cyclic information flow to achieve feedback. This would
 
 A lot of the Wow-factor of video feedback is a result of per-pixel effects applied to the backing textures. As a result, modifying these effects should be easy, which means we should support one or more stages of fragment shading after the initial portal render passes. Interface design is guided by the following:
 
-- Adjacent portal faces do not necessarily map to adjacent coordinates in UV space
-- portal view effects vs in-loop effects
-- Additional information about the spacemap can be computed by the portal rendering process. 
+1. Adjacent portal faces do not necessarily map to adjacent coordinates in UV space. 
+2. Effects applied at this point are baked into the backing textures, so every view will contain the effects.
+3. It can be useful to know additional per-pixel data such as the destination-source mapping and pixel age (how many iterations a given pixel has gone through the feedback loop).
+
+The impact of each of these points depends on how the user uses the portal in their application, which is outside the concerns of the feedback process.
+
+The first concern can be solved by rendering the portal to a single contiguous texture, which is itself a trivial shader pass. Then, additional shader passes can assume contiguous UV mapping. Note that this would change the UV mapping of the portal view. Moreover, it is also conceivable that one would want to apply multiple shader passes but can handle non-contiguous textures. Thus providing an interface like `applyPass(shader, renderToContiguous)` would allow for both possibilities. `renderToContiguous` could also be added to `portalProcess.step` to force contiguous backing textures.
+
+The second concern alludes to the rendering history of a portal's visual state. Each modification of state, either a time step or a shader pass, results in a new portal view state. Depending on the requirements of the application, it can be useful to apply a set of effects to the portal itself, so that those effects are included in all views, including those that participate in feedback. It could also be useful to use separate effects for feedback and display to the user. Generally, we can think of each portal state as a distinct node and each state transition as a directed edge, defining a tree. Changing the state of the portal adds a node and an edge, and nominally requires allocating memory for the updated backing textures. Nodes can be disposed to reclaim their resources, so in practice memory usage is reasonable. 
+
+At any given time, one node is marked as the process node, or the node that represents the current state of the feedback process. Creating a view marks the process node. Updating the portal process creates a new node, marks it as the process node, and unmarks the process-ness of the previous node. Any state transition is allowed from the portal process node, but only shader transitions are allowed from view nodes. Memory associated with a node is deallocated when it is unmarked. Therefore, process nodes without views are deallocated immediately after time stepping.
+
+**TODO:** Reevaluate the need to separate the process and view nodes. There is likely still value in keeping a lightweight view object, but perhaps allowing feedback processes to split is a good idea (especially if implementing state space searches)...
+
+The third concern involves making additional data available to the fragment shader. This requires additional attributes on the geometry that represents the portal. This information needs to be calculated as part of the rendering process. Pixel age can either be stored in the alpha channel of the backing textures (for 8 bits of history) or as a separate texture (for 24 bits of history). `portalProcess.step` should be extended to support an `option` object which specifies these choices, as the need can vary based on the user application. This discussion should probably go somewhere else.
