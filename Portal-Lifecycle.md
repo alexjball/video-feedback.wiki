@@ -80,9 +80,3 @@ At any given time, one node is marked as the process node, or the node that repr
 **TODO:** Reevaluate the need to separate the process and view nodes. There is likely still value in keeping a lightweight view object, but perhaps allowing feedback processes to split is a good idea (especially if implementing state space searches)...
 
 The third concern involves making additional data available to the fragment shader. This requires additional attributes on the geometry that represents the portal. This information needs to be calculated as part of the rendering process. Pixel age can either be stored in the alpha channel of the backing textures (for 8 bits of history) or as a separate texture (for 24 bits of history). `portalProcess.step` should be extended to support an `option` object which specifies these choices, as the need can vary based on the user application. This discussion should probably go somewhere else.
-
-# Portal State
-
-The previous section analyzed the state of the entire feedback process. The end of the section revealed that the process can be modeled efficiently as a graph of states and transitions. This is not a real state machine because we've only identified one type of state. Equivalently, we assume every state transition generates a different type of state, where the type is specified by the information content of the portal state.
-
-Since each state transition results in a unique state, the state graph is actually a tree (we can never return to a previous state). Furthermore, we can't describe each node in the tree until its state has been computed (when we transition to it), so the state tree is built as we apply transitions. Thus, the state tree provides a time ordering of the system. 
