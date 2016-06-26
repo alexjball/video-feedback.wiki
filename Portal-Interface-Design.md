@@ -1,0 +1,5 @@
+# Feedback Process State Tree
+
+[Portal Lifecycle](https://github.com/aljaball/video-feedback/wiki/Portal-Lifecycle) analyzed the state of the entire feedback process. The end of the page revealed that the process can be modeled as a graph of states and transitions. This is not a real state machine because we've only identified one type of state. Or rather, it is a real state machine where we assume every state transition generates a different type of state, and the type is specified by the information content of the portal state.
+
+Since each state transition results in a unique state, the state graph is actually a tree (we can never return to a previous state). Furthermore, we can't describe each node in the tree until its state has been computed (when we transition to it), so the state tree is built as we apply transitions. Thus, the state tree provides a time ordering of the system. 
