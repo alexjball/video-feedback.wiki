@@ -20,6 +20,10 @@ Notably, portal state does not include complete spacemap information, per-pixel 
 
 Transitions have their own state given by the arguments to each transition method. Thus transitions represent the public interface of the portal. It is impossible to enforce persistence of transition state without controlling external arguments such as three.js scene objects, so that responsibility is left to the client. 
 
+# State Correlation as a Function of Path Length
+
+The tree state tree model is only useful if the correlation of information between two states increases as the number of transitions separating them decreases. Intuitively, nearby states should look related to one another. If they do not, the state tree only provides a playback record. The common case is that states *will* be correlated, since spacemaps, portal shapes, and backing textures change incrementally. 
+
 # Immutability of Portal State
 
 It would be nice if the portal interface behaved like we expect the state tree to, namely that any change in portal state results in a new node in the tree. This means that node objects should be immutable. This is easy when state is a lightweight object. Portal state, however, includes significant texture data and nested three.js objects. Memory is also split between the CPU and GPU. To support efficient immutable portals, we can give each portal object a reference to a shared storage/manager object that facilitates data/reference sharing and lazy copying of data. The manager is created when the portal constructor is called. Portal methods that return portals (transition methods and copy operations) create portals that share its storage manager.
